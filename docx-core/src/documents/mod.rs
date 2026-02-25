@@ -26,6 +26,7 @@ mod header_id;
 mod header_rels;
 mod history_id;
 mod hyperlink_id;
+mod image;
 mod image_collector;
 mod numberings;
 mod paragraph_id;
@@ -69,6 +70,7 @@ pub use footnotes::*;
 pub use header::*;
 pub use header_id::*;
 pub use header_rels::*;
+pub use image::*;
 pub use numberings::*;
 pub use rels::*;
 pub use settings::*;
@@ -86,12 +88,6 @@ use serde::{ser, Serialize};
 
 use self::image_collector::{collect_images_from_paragraph, collect_images_from_table};
 
-#[derive(Debug, Clone)]
-pub struct Image(pub Vec<u8>);
-
-#[derive(Debug, Clone)]
-pub struct Png(pub Vec<u8>);
-
 pub type ImageIdAndPath = (String, String);
 pub type ImageIdAndBuf = (String, Vec<u8>);
 
@@ -105,12 +101,12 @@ impl ser::Serialize for Image {
     }
 }
 
-impl ser::Serialize for Png {
+impl ser::Serialize for ImageFormat {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: ser::Serializer,
     {
-        let base64 = base64::engine::general_purpose::STANDARD.encode(&self.0);
+        let base64 = base64::engine::general_purpose::STANDARD.encode(self.mime_type());
         serializer.collect_str(&base64)
     }
 }
@@ -140,7 +136,7 @@ pub struct Docx {
     // reader only
     pub themes: Vec<Theme>,
     // reader only
-    pub images: Vec<(String, String, Image, Png)>,
+    pub images: Vec<(String, String, Image, ImageFormat)>,
     // reader only
     pub hyperlinks: Vec<(String, String, String)>,
     pub footnotes: Footnotes,
@@ -249,21 +245,9 @@ impl Docx {
         path: impl Into<String>,
         buf: Vec<u8>,
     ) -> Self {
-        #[cfg(feature = "image")]
-        if let Ok(dimg) = image::load_from_memory(&buf) {
-            let mut png = std::io::Cursor::new(vec![]);
-            // For now only png supported
-            dimg.write_to(&mut png, image::ImageFormat::Png)
-                .expect("Unable to write dynamic image");
-
+        if let Some(image_format) = ImageFormat::detect_from_bytes(&buf) {
             self.images
-                .push((id.into(), path.into(), Image(buf), Png(png.into_inner())));
-        }
-        #[cfg(not(feature = "image"))]
-        // without 'image' crate we can only test for PNG file signature
-        if buf.starts_with(&[137, 80, 78, 71, 13, 10, 26, 10]) {
-            self.images
-                .push((id.into(), path.into(), Image(buf.clone()), Png(buf)));
+                .push((id.into(), path.into(), Image(buf), image_format));
         }
         self
     }
