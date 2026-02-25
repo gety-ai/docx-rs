@@ -66,6 +66,7 @@ fn read_themes(rels: &ReadDocumentRels, archive: &mut ZipArchive<Cursor<&[u8]>>)
 }
 
 pub fn read_docx(buf: &[u8]) -> Result<Docx, ReaderError> {
+    crate::reset_para_id();
     let mut docx = Docx::new();
     let cur = Cursor::new(buf);
     let mut archive = zip::ZipArchive::new(cur)?;

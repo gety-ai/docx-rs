@@ -1,22 +1,21 @@
 #[cfg(not(test))]
-use std::sync::atomic::AtomicUsize;
-#[cfg(not(test))]
-static PARA_ID: AtomicUsize = AtomicUsize::new(1);
+thread_local! {
+    static PARA_ID: std::cell::Cell<usize> = const { std::cell::Cell::new(1) };
+}
 
 #[cfg(not(test))]
 pub fn generate_para_id() -> String {
-    use std::sync::atomic::Ordering;
-
-    let id = PARA_ID.fetch_add(1, Ordering::Relaxed);
+    let id = PARA_ID.with(|para_id| {
+        let id = para_id.get();
+        para_id.set(id + 1);
+        id
+    });
     format!("{:08x}", id)
 }
 
 #[cfg(not(test))]
 pub fn reset_para_id() {
-    use std::sync::atomic::Ordering;
-
-    PARA_ID.load(Ordering::Relaxed);
-    PARA_ID.store(1, Ordering::Relaxed);
+    PARA_ID.with(|para_id| para_id.set(1));
 }
 
 #[cfg(test)]
