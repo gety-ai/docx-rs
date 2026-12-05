@@ -34,7 +34,18 @@ pub fn read_document_rels(
         .ok_or(ReaderError::DocumentRelsNotFoundError)?;
     let p = find_rels_filename(&main_path)?;
     let p = p.to_str().ok_or(ReaderError::DocumentRelsNotFoundError)?;
-    let data = read_zip(archive, p)?;
+    let data = match read_zip(archive, p) {
+        Ok(data) => data,
+        // The part is optional: a document that refers to no other part (no
+        // styles, images, links, headers...) may leave it out. Read the
+        // body without any.
+        Err(ReaderError::ZipError(zip::result::ZipError::FileNotFound)) => {
+            return Ok(ReadDocumentRels {
+                rels: BTreeMap::new(),
+            })
+        }
+        Err(error) => return Err(error),
+    };
     let rels = read_rels_xml(&data[..], dir)?;
     Ok(ReadDocumentRels { rels })
 }
