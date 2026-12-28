@@ -194,6 +194,35 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     #[test]
+    fn test_read_run_with_missing_property_values() {
+        let xml = r#"<w:r><w:rPr>
+            <w:color/><w:highlight/><w:vertAlign/><w:sz/><w:u/>
+            <w:sz w:val="invalid"/><w:b/>
+        </w:rPr><w:t>Body</w:t></w:r>"#;
+        let mut parser = EventReader::new(xml.as_bytes());
+        assert_eq!(
+            Run::read(&mut parser, &[]).unwrap(),
+            Run::new().color("auto").bold().add_text("Body")
+        );
+    }
+
+    #[test]
+    fn test_read_run_properties_by_name() {
+        let xml = r#"<w:r><w:rPr>
+            <w:color w:themeColor="accent1" w:val="2E74B5"/>
+            <w:u w:color="000000" w:val="double"/>
+        </w:rPr><w:t>Body</w:t></w:r>"#;
+        let mut parser = EventReader::new(xml.as_bytes());
+        assert_eq!(
+            Run::read(&mut parser, &[]).unwrap(),
+            Run::new()
+                .color("2E74B5")
+                .underline("double")
+                .add_text("Body")
+        );
+    }
+
+    #[test]
     fn test_read_size_color() {
         let c = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
   <w:r><w:rPr><w:color w:val="C9211E"/><w:sz w:val="30"/><w:szCs w:val="30"/></w:rPr><w:t>H</w:t></w:r>

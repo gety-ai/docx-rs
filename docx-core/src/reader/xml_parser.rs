@@ -84,6 +84,10 @@ impl<R: Read> EventReader<R> {
     }
 
     fn read_next(&mut self) -> Result<XmlEvent, quick_xml::Error> {
+        // Element readers waiting for a closing tag must not loop on EndDocument.
+        if self.finished {
+            return Err(std::io::Error::from(std::io::ErrorKind::UnexpectedEof).into());
+        }
         if let Some(event) = self.pending.pop_front() {
             return Ok(event);
         }
@@ -208,4 +212,34 @@ fn build_attributes(
         attributes.push(OwnedAttribute { name, value });
     }
     Ok(attributes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::reader::{rels::read_rels_xml, FromXML, ReaderError};
+    use crate::Styles;
+
+    #[test]
+    fn end_document_is_emitted_once() {
+        let mut reader = EventReader::new(&b""[..]);
+        assert_eq!(reader.next().unwrap(), XmlEvent::EndDocument);
+        assert!(matches!(
+            reader.next(),
+            Err(quick_xml::Error::Io(err)) if err.kind() == std::io::ErrorKind::UnexpectedEof
+        ));
+        assert!(Iterator::next(&mut reader).is_none());
+    }
+
+    #[test]
+    fn empty_relationships_and_styles_return_xml_errors() {
+        assert!(matches!(
+            read_rels_xml(&b""[..], "word"),
+            Err(ReaderError::XMLReadError)
+        ));
+        assert!(matches!(
+            Styles::from_xml(&b""[..]),
+            Err(ReaderError::XMLReadError)
+        ));
+    }
 }
