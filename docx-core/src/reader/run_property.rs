@@ -84,7 +84,11 @@ impl ElementReader for RunProperty {
                                 rp = rp.ptab(v)
                             }
                         }
-                        XMLElement::Highlight => rp = rp.highlight(attributes[0].value.clone()),
+                        XMLElement::Highlight => {
+                            if let Some(v) = read_val(&attributes) {
+                                rp = rp.highlight(v);
+                            }
+                        }
                         XMLElement::Strike => {
                             if !read_bool(&attributes) {
                                 rp.strike = Some(Strike::new().disable());
@@ -100,13 +104,21 @@ impl ElementReader for RunProperty {
                             rp = rp.dstrike();
                         }
                         XMLElement::VertAlign => {
-                            if let Ok(v) = VertAlignType::from_str(&attributes[0].value) {
-                                rp = rp.vert_align(v)
+                            if let Some(v) =
+                                read_val(&attributes).and_then(|v| VertAlignType::from_str(&v).ok())
+                            {
+                                rp = rp.vert_align(v);
                             }
                         }
-                        XMLElement::Color => rp = rp.color(attributes[0].value.clone()),
+                        XMLElement::Color => {
+                            rp = rp.color(read_val(&attributes).unwrap_or_else(|| "auto".into()));
+                        }
                         XMLElement::Size => {
-                            rp = rp.size(f64::from_str(&attributes[0].value)? as usize)
+                            if let Some(v) =
+                                read_val(&attributes).and_then(|v| v.parse::<f64>().ok())
+                            {
+                                rp = rp.size(v as usize);
+                            }
                         }
                         XMLElement::Spacing => {
                             if let Some(v) = read_val(&attributes) {
@@ -129,7 +141,11 @@ impl ElementReader for RunProperty {
                                 rp = rp.fonts(f);
                             }
                         }
-                        XMLElement::Underline => rp = rp.underline(attributes[0].value.clone()),
+                        XMLElement::Underline => {
+                            if let Some(v) = read_val(&attributes) {
+                                rp = rp.underline(v);
+                            }
+                        }
                         XMLElement::Italic => {
                             if !read_bool(&attributes) {
                                 rp = rp.disable_italic();
